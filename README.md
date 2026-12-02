@@ -14,6 +14,8 @@ A tool created to assist with a Computer Graphics assignment. It provides an int
 
 # Core Features / コア機能
 
+Open `index.html` directly in a browser and select a local image. Use Start before adding points and End to finish the current path.
+
 ## 中文
 
 1. 上传参考图: 加载本地图片作为绘图背景。

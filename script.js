@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Store the loaded image object
   const img = new Image();
 
-  let startFlag = false;
+  let pathState = "idle";
   let currentColor = "#000000";
 
   // === 2. Event Listeners ===
@@ -31,13 +31,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   startLogButton.addEventListener("click", () => {
-    if (startFlag) return;
+    if (pathState !== "idle" || !img.naturalWidth) return;
     clickLogArea.value += `graphics.fillStyle = "${currentColor}";\ngraphics.beginPath();\n`;
-    startFlag = true;
+    pathState = "awaitingFirstPoint";
   });
 
   endLogButton.addEventListener("click", () => {
+    if (pathState === "idle") return;
     clickLogArea.value += `graphics.closePath();\ngraphics.fill();\ngraphics.stroke();\n`;
+    pathState = "idle";
   });
 
   /**
@@ -74,19 +76,15 @@ document.addEventListener("DOMContentLoaded", () => {
    * This calculates and logs the original image coordinates.
    */
   imageCanvas.addEventListener("click", (e) => {
+    if (pathState === "idle") return;
+
     // Get the (x, y) coordinates based on the original image size
     const { x, y } = getOriginalCoords(e);
 
     // Log the coordinates to the clickLogArea
-    //const logText = `(${x}, ${y})\n`;
-    let logText = "";
-    if (startFlag) {
-      logText = `graphics.moveTo(${x}, ${y});\n`;
-      startFlag = false;
-    } else {
-      logText = `graphics.lineTo(${x}, ${y});\n`;
-    }
-    clickLogArea.value += logText;
+    const command = pathState === "awaitingFirstPoint" ? "moveTo" : "lineTo";
+    clickLogArea.value += `graphics.${command}(${x}, ${y});\n`;
+    pathState = "drawing";
     // Auto-scroll to the bottom
     clickLogArea.scrollTop = clickLogArea.scrollHeight;
   });
@@ -97,6 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
   imageCanvas.addEventListener("contextmenu", (e) => {
     // Prevent the default right-click context menu from appearing
     e.preventDefault();
+    if (!img.naturalWidth) return;
 
     // Get the (x, y) coordinates
     const { x, y } = getOriginalCoords(e);
