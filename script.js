@@ -1,7 +1,49 @@
 // script.js
 
+function createPathLogger(colorProvider) {
+  let state = "idle";
+  let hasPoint = false;
+
+  function isRecording() {
+    return state === "recording";
+  }
+
+  return {
+    start() {
+      if (isRecording()) return "";
+      const color = colorProvider();
+      state = "recording";
+      hasPoint = false;
+      return `graphics.fillStyle = "${color}";\ngraphics.beginPath();\n`;
+    },
+
+    end() {
+      if (!isRecording()) return "";
+      state = "idle";
+      return "graphics.closePath();\ngraphics.fill();\ngraphics.stroke();\n";
+    },
+
+    addPoint(x, y) {
+      if (!isRecording()) return "";
+      const command = hasPoint ? "lineTo" : "moveTo";
+      hasPoint = true;
+      return `graphics.${command}(${x}, ${y});\n`;
+    },
+
+    isRecording,
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { createPathLogger };
+}
+
 // Wait for the DOM to be fully loaded before running the script
-document.addEventListener("DOMContentLoaded", () => {
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", initializePage);
+}
+
+function initializePage() {
   // === 1. DOM Element Selection ===
   // Get references to all necessary HTML elements
   const selectImageBtn = document.getElementById("selectImageBtn");
@@ -18,8 +60,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Store the loaded image object
   const img = new Image();
 
-  let startFlag = false;
   let currentColor = "#000000";
+  const pathLogger = createPathLogger(() => currentColor);
 
   // === 2. Event Listeners ===
 
@@ -31,13 +73,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   startLogButton.addEventListener("click", () => {
-    if (startFlag) return;
-    clickLogArea.value += `graphics.fillStyle = "${currentColor}";\ngraphics.beginPath();\n`;
-    startFlag = true;
+    appendPathLog(pathLogger.start());
   });
 
   endLogButton.addEventListener("click", () => {
-    clickLogArea.value += `graphics.closePath();\ngraphics.fill();\ngraphics.stroke();\n`;
+    appendPathLog(pathLogger.end());
   });
 
   /**
@@ -76,19 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
   imageCanvas.addEventListener("click", (e) => {
     // Get the (x, y) coordinates based on the original image size
     const { x, y } = getOriginalCoords(e);
-
-    // Log the coordinates to the clickLogArea
-    //const logText = `(${x}, ${y})\n`;
-    let logText = "";
-    if (startFlag) {
-      logText = `graphics.moveTo(${x}, ${y});\n`;
-      startFlag = false;
-    } else {
-      logText = `graphics.lineTo(${x}, ${y});\n`;
-    }
-    clickLogArea.value += logText;
-    // Auto-scroll to the bottom
-    clickLogArea.scrollTop = clickLogArea.scrollHeight;
+    appendPathLog(pathLogger.addPoint(x, y));
   });
 
   /**
@@ -114,6 +142,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // === 3. Helper Functions ===
+
+  function appendPathLog(text) {
+    if (!text) return;
+    clickLogArea.value += text;
+    clickLogArea.scrollTop = clickLogArea.scrollHeight;
+  }
 
   /**
    * Calculates the original (x, y) coordinates on the image,
@@ -154,4 +188,4 @@ document.addEventListener("DOMContentLoaded", () => {
     const toHex = (c) => c.toString(16).padStart(2, "0");
     return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   }
-});
+}
