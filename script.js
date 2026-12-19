@@ -34,8 +34,37 @@ function createPathLogger(colorProvider) {
   };
 }
 
+/**
+ * Converts a click position relative to the displayed canvas into
+ * original-image coordinates, compensating for CSS scaling. The result is
+ * clamped to the image bounds: a click on the right/bottom edge would
+ * otherwise yield x === width / y === height, which is outside the image
+ * (and outside getImageData's valid pixel range).
+ */
+function toOriginalCoords(displayX, displayY, rectWidth, rectHeight, canvasWidth, canvasHeight) {
+  const x = Math.floor(displayX * (canvasWidth / rectWidth));
+  const y = Math.floor(displayY * (canvasHeight / rectHeight));
+  return {
+    x: Math.min(Math.max(x, 0), canvasWidth - 1),
+    y: Math.min(Math.max(y, 0), canvasHeight - 1),
+  };
+}
+
+/**
+ * Converts R, G, B color values to a HEX string format.
+ * @param {number} r - Red value (0-255)
+ * @param {number} g - Green value (0-255)
+ * @param {number} b - Blue value (0-255)
+ * @returns {string} - The color in #RRGGBB format.
+ */
+function rgbaToHex(r, g, b) {
+  // Helper function to convert a single number to a 2-digit hex string
+  const toHex = (c) => c.toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createPathLogger };
+  module.exports = { createPathLogger, toOriginalCoords, rgbaToHex };
 }
 
 // Wait for the DOM to be fully loaded before running the script
@@ -159,33 +188,13 @@ function initializePage() {
     // Get the canvas's current size and position on the page
     const rect = imageCanvas.getBoundingClientRect();
 
-    // Calculate the scaling factors
-    // (Internal Width) / (Displayed Width)
-    const scaleX = imageCanvas.width / rect.width;
-    // (Internal Height) / (Displayed Height)
-    const scaleY = imageCanvas.height / rect.height;
-
-    // Calculate the click position relative to the displayed canvas
-    const displayX = e.clientX - rect.left;
-    const displayY = e.clientY - rect.top;
-
-    // Convert the displayed coordinates to the original image coordinates
-    const originalX = Math.floor(displayX * scaleX);
-    const originalY = Math.floor(displayY * scaleY);
-
-    return { x: originalX, y: originalY };
-  }
-
-  /**
-   * Converts R, G, B color values to a HEX string format.
-   * @param {number} r - Red value (0-255)
-   * @param {number} g - Green value (0-255)
-   * @param {number} b - Blue value (0-255)
-   * @returns {string} - The color in #RRGGBB format.
-   */
-  function rgbaToHex(r, g, b) {
-    // Helper function to convert a single number to a 2-digit hex string
-    const toHex = (c) => c.toString(16).padStart(2, "0");
-    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    return toOriginalCoords(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+      rect.width,
+      rect.height,
+      imageCanvas.width,
+      imageCanvas.height
+    );
   }
 }
