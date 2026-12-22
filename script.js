@@ -63,8 +63,31 @@ function rgbaToHex(r, g, b) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
+/**
+ * Tracks whether an image is currently loaded and drawable. Before the
+ * first image loads (or after a load fails) the canvas still has its
+ * default 300x150 size, so clicks would log coordinates against a phantom
+ * image and right-click color picking would silently read transparent
+ * black. Handlers consult this gate and ignore input until an image is
+ * actually on the canvas.
+ */
+function createImageGate() {
+  let loaded = false;
+  return {
+    markLoaded() {
+      loaded = true;
+    },
+    markUnloaded() {
+      loaded = false;
+    },
+    isLoaded() {
+      return loaded;
+    },
+  };
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createPathLogger, toOriginalCoords, rgbaToHex };
+  module.exports = { createPathLogger, toOriginalCoords, rgbaToHex, createImageGate };
 }
 
 // Wait for the DOM to be fully loaded before running the script
@@ -91,6 +114,7 @@ function initializePage() {
 
   let currentColor = "#000000";
   const pathLogger = createPathLogger(() => currentColor);
+  const imageGate = createImageGate();
 
   // === 2. Event Listeners ===
 
@@ -115,6 +139,9 @@ function initializePage() {
   imageInput.addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (file) {
+      // Until the new image loads, the canvas no longer matches the
+      // incoming image; ignore clicks in the meantime.
+      imageGate.markUnloaded();
       // Create a URL for the selected file
       const objectURL = URL.createObjectURL(file);
       // Set the image source. This will trigger the 'load' event (see below)
@@ -134,15 +161,28 @@ function initializePage() {
 
     // Draw the image onto the canvas, filling it
     ctx.drawImage(img, 0, 0);
+    imageGate.markLoaded();
 
     // (Optional) Revoke the object URL to free up memory
     URL.revokeObjectURL(img.src);
   });
 
   /**
+   * This runs when the selected file cannot be decoded as an image.
+   * Without it the failure was silent and the stale canvas kept
+   * accepting clicks as if the new image had loaded.
+   */
+  img.addEventListener("error", () => {
+    imageGate.markUnloaded();
+    URL.revokeObjectURL(img.src);
+    alert("Failed to load the selected file as an image.");
+  });
+
+  /**
    * This calculates and logs the original image coordinates.
    */
   imageCanvas.addEventListener("click", (e) => {
+    if (!imageGate.isLoaded()) return;
     // Get the (x, y) coordinates based on the original image size
     const { x, y } = getOriginalCoords(e);
     appendPathLog(pathLogger.addPoint(x, y));
@@ -154,6 +194,8 @@ function initializePage() {
   imageCanvas.addEventListener("contextmenu", (e) => {
     // Prevent the default right-click context menu from appearing
     e.preventDefault();
+
+    if (!imageGate.isLoaded()) return;
 
     // Get the (x, y) coordinates
     const { x, y } = getOriginalCoords(e);
