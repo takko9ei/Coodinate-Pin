@@ -138,6 +138,10 @@ function initializePage() {
    */
   imageInput.addEventListener("change", (e) => {
     const file = e.target.files[0];
+    // Clear the input so choosing the same file again still fires
+    // 'change' (browsers suppress it when the value is unchanged),
+    // e.g. retrying after a failed load.
+    e.target.value = "";
     if (file) {
       // Until the new image loads, the canvas no longer matches the
       // incoming image; ignore clicks in the meantime.
